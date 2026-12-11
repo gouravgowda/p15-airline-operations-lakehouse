@@ -1,0 +1,11 @@
+{
+  "_comment": "TRUST POLICY for the crawler role crawlerAccessS3. Trusted by Glue (crawlers run inside Glue).",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "Service": "glue.amazonaws.com" },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}

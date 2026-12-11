@@ -1,0 +1,2 @@
+carrier_code,airline_name,month,flights,dep_otp_pct,arr_otp_pct,avg_dep_delay_min,avg_arr_delay_min
+AI,Air India,2024-03,4,50.0,50.0,25.0,18.8

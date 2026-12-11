@@ -1,0 +1,33 @@
+{
+  "_comment": "PERMISSIONS POLICY for crawlerAccessS3. A crawler only needs to read S3 and write to the Glue Catalog -- least privilege.",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadRawDataForCrawling",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": [
+        "arn:aws:s3:::<BUCKET>",
+        "arn:aws:s3:::<BUCKET>/raw/*"
+      ]
+    },
+    {
+      "Sid": "WriteCatalogMetadata",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase", "glue:GetDatabases",
+        "glue:CreateDatabase", "glue:UpdateDatabase",
+        "glue:GetTable", "glue:GetTables", "glue:CreateTable", "glue:UpdateTable",
+        "glue:GetPartition", "glue:GetPartitions", "glue:BatchCreatePartition",
+        "glue:GetCrawler", "glue:GetCrawlers"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CrawlerLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "*"
+    }
+  ]
+}

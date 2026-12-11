@@ -1,0 +1,4 @@
+airport_iata,city,flights_dep,dep_otp_pct,avg_dep_delay_min
+BOM,Mumbai,1,0.0,40.0
+DEL,Delhi,2,50.0,25.0
+DXB,Dubai,1,100.0,10.0

@@ -1,0 +1,33 @@
+{
+  "_comment": "INLINE POLICY on YOUR OWN IAM USER (not the Glue role) granting iam:PassRole. Without this, creating/running a Glue job fails with 'AccessDenied ... not authorized to perform iam:PassRole'. This is the topic sir specifically taught. Attach as an inline policy on your student user, and pass ONLY the Glue role.",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowPassingGlueRoles",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::063584552479:role/AWSGluePowerUserRole",
+        
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "glue.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "AllowGlueAndAthenaAdministration",
+      "Effect": "Allow",
+      "Action": [
+        "glue:CreateJob", "glue:UpdateJob", "glue:DeleteJob",
+        "glue:CreateCrawler", "glue:UpdateCrawler", "glue:DeleteCrawler",
+        "glue:CreateDatabase", "glue:CreateTable", "glue:UpdateTable",
+        "athena:CreateWorkGroup", "athena:UpdateWorkGroup",
+        "sns:CreateTopic", "sns:Subscribe", "sns:Publish",
+        "events:PutRule", "events:PutTargets", "events:PutEvents"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

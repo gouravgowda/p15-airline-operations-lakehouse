@@ -1,0 +1,11 @@
+layer,record_key,issue,action
+airports,XYZ,"utc_offset_hours=20.0 out of range [-12,14]",REJECTED
+schedules,AI401-20240301,unknown tail_number VT-ZZZ,"KEPT, flagged UNKNOWN_TAIL"
+schedules,AI501-20240301,origin == dest (DEL),REJECTED
+flight_events,AI102-20240301,invalid event_type 'TAXI',REJECTED
+flight_events,AI103-20240301,duplicate OUT at 2024-03-01 10:10:00,DEDUPLICATED
+flight_events,AI201-20240301,epoch/invalid timestamp '1970-01-01 00:00:00',REJECTED
+flight_events,XX999-20240301,flight_id not in schedules,REJECTED
+manifests,MF000000003,BOARDED_EXCEEDS_SEATS (200>180),"KEPT, flagged"
+manifests,MF000000004,flight_id XX999-20240301 not in schedules,REJECTED
+flight_events,AI301-20240301,OOOI out of order (not OUT<OFF<ON<IN),"KEPT, flagged"

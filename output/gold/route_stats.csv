@@ -1,0 +1,6 @@
+origin,dest,flights,distance_km,seats_offered,boarded_total,load_factor_pct,revenue_inr,rask_inr_per_seat_km
+BOM,DEL,1,1137.0,189,0,0.0,0,0.0
+BOM,DXB,1,1926.1,180,160,88.9,166000.0,0.4788
+DEL,BOM,2,1137.0,180,145,80.6,725000.0,3.5425
+DEL,DXB,1,2183.1,189,0,0.0,0,0.0
+DXB,DEL,1,2183.1,180,200,111.1,203400.0,0.5176

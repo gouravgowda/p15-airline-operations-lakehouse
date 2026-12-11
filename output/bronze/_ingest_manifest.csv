@@ -1,0 +1,9 @@
+file,bytes,ingested_at_utc
+airports/airports.json,625,2026-12-11 18:04:02
+airlines/airlines.csv,77,2026-12-11 18:04:02
+aircraft/aircraft.xml,400,2026-12-11 18:04:02
+schedules/schedules.csv,581,2026-12-11 18:04:02
+flight_events/flight_events.csv,949,2026-12-11 18:04:02
+manifests/manifests.jsonl,1095,2026-12-11 18:04:02
+aircraft/aircraft.csv,118,2026-12-11 18:04:02
+airports/airports.jsonl,612,2026-12-11 18:04:02

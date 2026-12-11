@@ -1,0 +1,65 @@
+{
+  "_readme": [
+    "P15 - Topic 6: EventBridge rule + SNS topic for Glue failure alerts.",
+    "Region MUST be ap-southeast-2, event bus MUST be 'default'.",
+    "Console path: EventBridge > Rules > Create rule > (default bus) > Event pattern JSON editor.",
+    "Then: Target = SNS topic 'airline-glue-alerts', expand 'Configure input' > Input Transformer.",
+    "Files that pair with this one: aws/iam/*.json and aws/athena_queries.sql.",
+    "Substitute <ACCOUNT_ID> and <your-gmail-address> before use."
+  ],
+
+  "rule_name": "airline-glue-job-failed",
+  "event_bus": "default",
+
+  "event_pattern": {
+    "source": ["aws.glue"],
+    "detail-type": ["Glue Job State Change"],
+    "detail": {
+      "state": ["FAILED", "TIMEOUT", "STOPPED"]
+    }
+  },
+
+  "event_pattern_note": "Matches the state changes that mean the pipeline is broken. SUCCEEDED and RUNNING are deliberately excluded - alert fatigue is a real failure mode. Add 'source' filtering like [{\"prefix\":\"airline-etl-\"}] on detail.jobName to scope to the two P15 jobs only.",
+
+  "target": {
+    "type": "SNS",
+    "arn": "arn:aws:sns:ap-southeast-2:<ACCOUNT_ID>:airline-glue-alerts",
+
+    "input_transformer": {
+      "input_paths": {
+        "job": "$.detail.jobName",
+        "state": "$.detail.state",
+        "runid": "$.detail.jobRunId",
+        "time": "$.detail.stateChangeTime"
+      },
+      "input_template": "\"P15 ALERT - Glue job <job> is <state>. Job run: <runid>. Changed at (UTC): <time>. Next: AWS Console > Glue > Jobs > <job> > Runs tab > open the CloudWatch log for this run ID (region ap-southeast-2).\""
+    },
+
+    "input_transformer_note": [
+      "Input Path maps 4 fields out of the raw Glue event; Template formats the email body.",
+      "Both use <name> placeholders that must exactly match the keys in input_paths.",
+      "stateChangeTime is an ISO-8601 UTC string - no timezone conversion needed.",
+      "The template must be a single escaped JSON string, hence the outer \\\" ... \\\".",
+      "Rendered example: P15 ALERT - Glue job airline-etl-bronze-to-silver is FAILED. Job run: jr_ab12... Changed at (UTC): 2024-03-01T02:31:07.000Z. Next: ..."
+    ]
+  },
+
+  "sns_topic": {
+    "name": "airline-glue-alerts",
+    "subscriptions": [
+      {
+        "protocol": "email",
+        "endpoint": "<your-gmail-address>@gmail.com"
+      }
+    ],
+    "confirmation_note": "After subscribing, AWS emails a confirmation link. You MUST click 'Confirm subscription' - an unconfirmed subscription receives nothing and is the single most common reason this demo 'does not work'.",
+    "access_policy_note": "The Console 'Create rule' wizard adds sns:Publish for events.amazonaws.com automatically when you pick the topic as a target. If you create the topic separately, add that statement to the topic policy yourself or delivery silently fails."
+  },
+
+  "demo_proof": {
+    "command": "python upload_to_s3.py --bucket <BUCKET> --break-job 1",
+    "what_happens": "The job is started with --output_base s3://this-bucket-does-not-exist-p15/processed/out, which is unwritable. The Spark write throws, the Glue run ends in FAILED, EventBridge matches the pattern, and the formatted email arrives in Gmail within about a minute.",
+    "why_it_matters": "A rule you never fired is a rule you cannot prove works. The screenshot of the received email - with the formatted body showing job name, state, run ID and time - is the Topic 6 evidence.",
+    "expected_latency": "Glue state change to email delivery: typically 30-90 seconds."
+  }
+}

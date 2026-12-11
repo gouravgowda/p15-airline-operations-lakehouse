@@ -1,0 +1,4 @@
+manifest_id,flight_id,economy_booked,economy_boarded,business_booked,business_boarded,booked_total,boarded_total,revenue_amount,revenue_currency,revenue_inr,dcs_system,closed_at,quality_flag
+MF000000001,AI101-20240301,150,145,0,0,150,145,725000.0,INR,725000.0,Altea,2024-03-01T02:10:00,
+MF000000002,AI102-20240301,170,160,0,0,170,160,2000.0,USD,166000.0,Altea,2024-03-01T05:10:00,
+MF000000003,AI103-20240301,200,200,0,0,200,200,9000.0,AED,203400.0,SITA,2024-03-01T09:40:00,BOARDED_EXCEEDS_SEATS (200>180)

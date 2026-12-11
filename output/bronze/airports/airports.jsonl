@@ -1,0 +1,4 @@
+{"iata": "DEL", "airport_name": "Indira Gandhi Intl", "city": "Delhi", "country": "IN", "latitude": 28.556, "longitude": 77.1, "utc_offset_hours": 5.5}
+{"iata": "BOM", "airport_name": "Chhatrapati Shivaji Intl", "city": "Mumbai", "country": "IN", "latitude": 19.089, "longitude": 72.868, "utc_offset_hours": 5.5}
+{"iata": "DXB", "airport_name": "Dubai Intl", "city": "Dubai", "country": "AE", "latitude": 25.253, "longitude": 55.365, "utc_offset_hours": 4.0}
+{"iata": "XYZ", "airport_name": "Bad Offset Field", "city": "Nowhere", "country": "ZZ", "latitude": 10.0, "longitude": 10.0, "utc_offset_hours": 20}

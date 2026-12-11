@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P15 Airline Operations Lakehouse — Presentation and Viva Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; line-height: 1.45; font-size: 11pt; }
+  h1 { font-size: 22pt; margin: 0 0 4px 0; }
+  h2 { font-size: 15pt; margin: 22px 0 8px 0; border-bottom: 2px solid #333; padding-bottom: 4px; page-break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 16px 0 4px 0; page-break-after: avoid; }
+  p { margin: 4px 0 8px 0; }
+  .subtitle { font-size: 12pt; color: #444; margin-bottom: 2px; }
+  .quote { background: #f2f2f2; border-left: 4px solid #333; padding: 10px 14px; margin: 8px 0 12px 0; font-style: italic; }
+  .say { background: #f7f7f7; border: 1px solid #ddd; padding: 8px 12px; margin: 6px 0 10px 0; }
+  .tag { display: inline-block; font-weight: bold; font-size: 9pt; text-transform: uppercase; letter-spacing: .04em; color: #555; margin-bottom: 2px; }
+  .show { color: #444; font-size: 10pt; margin-top: -2px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px 0; font-size: 10pt; }
+  th, td { border: 1px solid #999; padding: 5px 7px; vertical-align: top; }
+  th { background: #e8e8e8; text-align: left; }
+  pre { background: #f2f2f2; border: 1px solid #ccc; padding: 8px 10px; font-size: 9.5pt; white-space: pre-wrap; }
+  ul, ol { margin: 4px 0 10px 0; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  .qa p { margin: 2px 0 9px 0; }
+  .q { font-weight: bold; }
+  .note { background: #fff8e6; border: 1px solid #d9c27a; padding: 8px 12px; margin: 8px 0 12px 0; }
+  .avoid { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>P15 — Airline Operations Lakehouse</h1>
+<p class="subtitle">Presentation and Viva Guide</p>
+<p class="subtitle">Medallion Architecture: Bronze → Silver → Gold on AWS</p>
+<p><strong>How to present:</strong> Open the finished screens one by one and explain. Do not run any code or query during the presentation. Click only folders, tabs, job lists, and already-executed results.</p>
+
+<h2>1. Opening Script — Say This Word by Word</h2>
+<div class="quote">
+Good morning sir. Our project is P15 — Airline Operations Lakehouse.<br>
+We receive six raw feeds from airline systems — airports, airlines, aircraft, schedules, flight events, and passenger manifests. All six are deliberately dirty: wrong timezones, duplicate events, junk rows, mixed currencies.<br>
+We built a Medallion pipeline — Bronze, Silver, Gold — on AWS S3, Glue, Athena, EventBridge, SNS, and RDS, so that dirty landing data becomes clean, trusted flight-performance metrics.
+</div>
+
+<h2>2. Service-by-Service Explanation</h2>
+<p>For every service, say: <strong>what it is → what we did with it → why we used it.</strong></p>
+
+<h3>2.1 Amazon S3</h3>
+<p><span class="tag">What is it?</span><br>Sir, Amazon S3 is object storage. We store files as objects inside buckets. There are no real folders in S3 — names like <code>processed/bronze/</code> are prefixes in the object name.</p>
+<p><span class="tag">What did we do?</span><br>We created bucket <code>p15-airline-team-6010</code> in region ap-southeast-2. First we uploaded the raw source files into <code>raw/</code>. Then our Glue jobs created the three layer folders inside it: <code>processed/bronze/</code>, <code>processed/silver/</code>, and <code>processed/gold/</code>.</p>
+<p><span class="tag">Why?</span><br>Because S3 is cheap and durable, and every other service — Glue and Athena — reads and writes from it. It is the storage base of our whole lakehouse.</p>
+<p class="show"><em>Show: S3 bucket → processed/ folder.</em></p>
+
+<h3>2.2 AWS IAM — Roles and PassRole</h3>
+<p><span class="tag">What is it?</span><br>Sir, IAM controls who can do what in AWS. A user is a person login. A role is a permission pass that a service like Glue assumes for itself, so the service can access S3 without any password.</p>
+<p><span class="tag">What did we do?</span><br>We used role <code>AWSGluePowerUserRole</code> for all Glue jobs and crawlers, so Glue could read raw files and write processed outputs. We also created the inline <code>iam:PassRole</code> policy on the user — that permission is required to hand a role to the Glue service.</p>
+<p><span class="tag">Why?</span><br>Without the correct role, Glue cannot touch S3. PassRole is the bridge that allows the user to assign that role to the Glue service securely.</p>
+
+<h3>2.3 AWS Glue Jobs — Bronze, Silver, Gold</h3>
+<p><span class="tag">What is it?</span><br>Sir, AWS Glue is a serverless ETL service. We write PySpark code and Glue runs it on managed Spark clusters — no server to maintain. ETL means Extract, Transform, Load.</p>
+<p><span class="tag">What did we do?</span></p>
+<ul>
+<li><code>airline_bronze</code> — copies <code>raw/</code> files verbatim into <code>processed/bronze/</code>. No cleaning.</li>
+<li><code>airline_silver</code> — cleans the data: converts local times to UTC using airport offsets, standardises OOOI event names, removes TAXI and epoch junk rows, deduplicates events, flattens manifests, and converts USD/AED revenue to INR.</li>
+<li><code>airline_gold</code> — computes delays, taxi/air/block times, OTP, route distance, load factor, RASK, and delay propagation.</li>
+</ul>
+<p>All three runs finished with <strong>Succeeded</strong> status.</p>
+<p><span class="tag">Why three jobs?</span><br>So each layer can be rerun and audited separately, and failures stay isolated to one stage.</p>
+<p class="show"><em>Show: Your jobs list → open each job → Runs tab → green Succeeded.</em></p>
+
+<h3>2.4 Glue Data Catalog and Crawlers</h3>
+<p><span class="tag">What is it?</span><br>Sir, the Data Catalog is the register of all tables and columns. A crawler scans S3 files, guesses the schema, and registers tables automatically in the catalog.</p>
+<p><span class="tag">What did we do?</span><br>We created three crawlers — <code>airline-bronze-crawler</code>, <code>airline-silver-crawler</code>, and <code>airline-gold-crawler</code> — pointing at the three <code>processed/</code> layer folders, output database <code>airline_db</code>, with prefixes <code>bronze_</code>, <code>silver_</code>, <code>gold_</code>. The bronze and silver crawlers each created 8 catalog tables. For Gold we also registered manual Athena tables over the same Parquet output, so the demo tables are exact.</p>
+<p><span class="tag">Why?</span><br>So Athena always knows table names and column types without hard-coding every schema by hand.</p>
+
+<h3>2.5 Amazon Athena</h3>
+<p><span class="tag">What is it?</span><br>Sir, Athena is serverless SQL. We write normal SQL queries and Athena runs them directly on files in S3. There is no database server to manage, and we pay only for data scanned.</p>
+<p><span class="tag">What did we do?</span><br>We created database <code>airline_db</code> with 15 tables — 6 Bronze, 3 Silver, 6 Gold. We used <code>CREATE TABLE</code> for external tables, <code>DESCRIBE</code> and <code>SHOW CREATE TABLE</code> to inspect schemas, and <strong>CTAS</strong> (Create Table As Select) to convert CSV data into Parquet for the Silver layer. Example proof: AI101 departs Delhi at 08:00 local time, and Athena shows it converted to <strong>02:30 UTC</strong> in Silver.</p>
+<p><span class="tag">Why Parquet?</span><br>Parquet is columnar and compressed, so queries scan only the columns they need — faster and cheaper than CSV text files.</p>
+<p class="show"><em>Show: Athena tables list (15) → timezone proof result.</em></p>
+
+<h3>2.6 Amazon EventBridge</h3>
+<p><span class="tag">What is it?</span><br>Sir, EventBridge is a serverless event bus. Rules contain an event pattern, and when an event matches, EventBridge sends it to a target. An Input Transformer extracts fields with JSONPath like <code>$.detail.jobName</code> and formats them into a clean message template.</p>
+<p><span class="tag">What did we do?</span><br>We created rule <code>airline-glue-job-failed</code> on the default bus. Pattern: source <code>aws.glue</code>, detail-type <code>Glue Job State Change</code>, state FAILED, TIMEOUT, or STOPPED. Target: our SNS topic, with the Input Transformer extracting job name, state, run id, and time.</p>
+<p><span class="tag">Why?</span><br>So pipeline failures alert us automatically instead of depending on someone watching the console.</p>
+<p class="show"><em>Show: Rule detail (Enabled) → Targets tab.</em></p>
+
+<h3>2.7 Amazon SNS</h3>
+<p><span class="tag">What is it?</span><br>Sir, SNS is publish/subscribe messaging. A topic receives messages, and subscriptions — like an email protocol subscription — receive them. An email subscription must be confirmed from the inbox before it works.</p>
+<p><span class="tag">What did we do?</span><br>We created topic <code>airline-glue-alerts</code>, added an Email subscription to Gmail, and confirmed it — status became Confirmed. Then we deliberately failed the gold job with a wrong output bucket, and the formatted <strong>P15 ALERT email actually arrived in Gmail</strong>.</p>
+<p><span class="tag">Why?</span><br>Because EventBridge detects the failure event, but SNS is what delivers that alert to a human — inbox, phone, or another system.</p>
+<p class="show"><em>Show: Gmail P15 ALERT mail.</em></p>
+
+<h3>2.8 Amazon RDS</h3>
+<p><span class="tag">What is it?</span><br>Sir, RDS is a managed relational database — here, MySQL. Data lives in tables with rows and columns, queried with SQL. In dimensional modelling, fact tables hold measurable events, and dimension tables hold descriptive reference data.</p>
+<p><span class="tag">What did we do?</span><br>Dimension tables — airports, airlines, aircraft — stay in S3. The Gold fact tables were loaded into RDS database <code>airline_dw</code>: <code>fact_flight_performance</code> with 6 rows and <code>fact_delay_propagation</code> with 2 rows, verified by count queries.</p>
+<p><span class="tag">Why split like this?</span><br>Facts are queried repeatedly by applications and dashboards, so RDS serves them fast. Dimensions are small reference data, so S3 plus Athena is enough and cheaper. This is the standard lakehouse-plus-warehouse pattern.</p>
+<p class="show"><em>Show: terminal screenshot — Loaded 6 rows, Loaded 2 rows, DONE.</em></p>
+
+<h3>2.9 PyCharm + boto3 (only if asked)</h3>
+<p><span class="tag">What is it?</span><br>Sir, boto3 is the Python SDK for AWS. We used PyCharm's terminal with boto3 to upload files to S3, verify our logged-in account with STS, and load the RDS fact tables with a Python script. Credentials come from the shared AWS config file — never hard-coded in code.</p>
+
+<h2>3. Project Details — What It Is and How We Solve It</h2>
+
+<h3>3.1 The Problem</h3>
+<p>Airline operations data arrives from six different systems, in four different formats (JSON, CSV, XML, Excel/JSONL), with local times instead of UTC, inconsistent event names, duplicates, junk rows, and mixed currencies. Raw data cannot be trusted for delay or revenue decisions. Our pipeline cleans and conforms it in layers, then computes trusted flight-performance metrics.</p>
+
+<h3>3.2 Architecture Flow</h3>
+<pre>Landing files (raw/)
+  → BRONZE (processed/bronze)  : copied as-is, no cleaning
+  → SILVER (processed/silver)  : cleaned, UTC-corrected, deduped, FX→INR
+  → GOLD   (processed/gold)    : pivot + business metrics (Parquet)
+  → Athena queries the tables directly in S3 / Glue Catalog
+  → Fact tables loaded into RDS (airline_dw); dimensions stay in S3
+  → Glue FAILED event → EventBridge rule → SNS → Gmail alert</pre>
+
+<h3>3.3 The Six Sources and Their Planted Defects</h3>
+<table>
+<tr><th>Source</th><th>Defect</th><th>Our handling</th></tr>
+<tr><td>airports.json</td><td>XYZ with utc_offset_hours = 20</td><td>Reject (valid range −12 to +14) and log in data-quality report</td></tr>
+<tr><td>airlines.csv</td><td>Clean reference data</td><td>Pass-through as dimension</td></tr>
+<tr><td>aircraft.xml</td><td>VT-ZZZ in schedules, absent from fleet</td><td>Kept, flagged UNKNOWN_TAIL</td></tr>
+<tr><td>schedules.csv</td><td>LOCAL times; AI501 DEL→DEL; AI401 unknown tail</td><td>Convert LOCAL→UTC using origin/destination offsets; reject same-origin; flag tail</td></tr>
+<tr><td>flight_events.csv</td><td>Gate Out / Wheels Off / in variants; TAXI; epoch 1970-01-01; duplicate OUT; XX999 unknown; AI301 ON before OFF</td><td>Normalise to OUT/OFF/ON/IN, drop junk, dedupe, drop unknown flights, flag INVALID_SEQUENCE</td></tr>
+<tr><td>manifests.jsonl</td><td>Nested cabin/revenue; INR/usd/AED; AI103 boarded 200 &gt; 180 seats</td><td>Flatten, upper-case currency, FX→INR, flag BOARDED_EXCEEDS_SEATS</td></tr>
+</table>
+
+<h3>3.4 Layer Details</h3>
+<p><strong>Bronze — raw truth.</strong> Files copied verbatim into <code>processed/bronze/</code>. No cleaning, so defects remain visible and auditable. Athena maps these as the 6 <code>*_raw</code> tables (plus converted copies: airports JSON-array→JSONL, aircraft XML→CSV, because Athena/crawlers cannot read a pretty JSON array or XML reliably — originals always stay untouched).</p>
+<p><strong>Silver — cleaned and conformed.</strong> Timezone conversion (DEL/BOM = UTC+5:30, DXB = UTC+4; departure uses origin offset, arrival uses destination offset), OOOI standardisation (stays long format), deduplication, junk rejection, manifest flattening, currency normalisation and FX→INR using documented sample rates (USD 83.0, AED 22.6), quality flags (<code>UNKNOWN_TAIL</code>, <code>INVALID_SEQUENCE</code> later in Gold, <code>BOARDED_EXCEEDS_SEATS</code>).</p>
+<p><strong>Gold — business metrics.</strong> OOOI long→wide pivot, departure/arrival delays, taxi-out, air time, taxi-in, block time, status (COMPLETED vs INCOMPLETE_DATA), OTP by carrier-month (on-time = within 15 minutes), airport performance, delay by scheduled local hour, route statistics (haversine distance, load factor, RASK), and delay propagation along aircraft rotations:</p>
+<div class="say">propagated_delay = max(0, previous_arrival_delay − (scheduled_turn − 35 minutes minimum turnaround))</div>
+
+<h3>3.5 Key Results to Quote</h3>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Raw row counts</td><td>airports 4, airlines 2, aircraft 2, schedules 7, flight_events 20, manifests 4</td></tr>
+<tr><td>Silver</td><td>3 valid airports (XYZ rejected), 6 schedules, 16 clean events, 3 manifests</td></tr>
+<tr><td>Timezone proof</td><td>AI101 DEL 08:00 local → 02:30 UTC; AI103 DXB 14:00 local → 10:00 UTC</td></tr>
+<tr><td>AI101 Gold</td><td>dep_delay 40 min, taxi_out 15, air_time 95, taxi_in 10, block_time 120, COMPLETED</td></tr>
+<tr><td>AI301</td><td>INVALID_SEQUENCE — ON 07:50 is before OFF 07:55; air_time −5 exposes it</td></tr>
+<tr><td>AI201 / AI401</td><td>INCOMPLETE_DATA (no usable OOOI events) — honestly labelled, not guessed CANCELLED</td></tr>
+<tr><td>Routes</td><td>DEL–BOM 1137 km, load factor 80.6%, revenue ₹725,000, RASK 3.5425 INR/seat-km; BOM–DXB 1926 km, 88.9%</td></tr>
+<tr><td>Delay propagation</td><td>AI101→AI102: turn 60, buffer 25, propagated 15 min; AI102→AI103: propagated 0</td></tr>
+<tr><td>RDS facts</td><td>fact_flight_performance = 6 rows; fact_delay_propagation = 2 rows (database airline_dw)</td></tr>
+</table>
+
+<h3>3.6 S3, Glue, Athena, Alerting and RDS Layout</h3>
+<table>
+<tr><th>Part</th><th>Where / Name</th><th>Status</th></tr>
+<tr><td>S3 bucket</td><td><code>p15-airline-team-6010</code> (ap-southeast-2)</td><td>raw/ landing + processed/bronze, processed/silver, processed/gold</td></tr>
+<tr><td>Glue jobs</td><td><code>airline_bronze</code>, <code>airline_silver</code>, <code>airline_gold</code> (PySpark, role AWSGluePowerUserRole)</td><td>All Succeeded</td></tr>
+<tr><td>Crawlers / Catalog</td><td><code>airline-bronze-crawler</code>, <code>airline-silver-crawler</code>, <code>airline-gold-crawler</code> → database <code>airline_db</code></td><td>Bronze/Silver created 8 tables each; Gold demo tables are manual external tables over the same Glue Parquet</td></tr>
+<tr><td>Athena</td><td><code>airline_db</code>: 6 bronze + 3 silver + 6 gold tables</td><td>Timezone, flight performance, OTP, airport, hourly delay, route and propagation queries verified</td></tr>
+<tr><td>EventBridge + SNS</td><td>Rule <code>airline-glue-job-failed</code> (default bus) → topic <code>airline-glue-alerts</code> → confirmed Gmail subscription</td><td>Real FAILED test email received</td></tr>
+<tr><td>RDS</td><td>MySQL instance <code>airline-db</code>, database <code>airline_dw</code></td><td>Fact tables loaded and verified by counts</td></tr>
+</table>
+
+<div class="note"><strong>Honest limitation to mention only if asked:</strong> In the student's own sandbox account (758171590616), Glue CreateJob is denied at account level even with the correct PassRole policy — both Glue Studio and the boto3 API returned "Account is denied access". So in that account the pipeline was proven with the local stdlib pipeline (19/19 tests) and Athena CTAS, with a simulated alert event. The same scripts then ran successfully as real Glue jobs in the teammate account where Glue is enabled. The gold crawler run completed but created 0 tables, so Gold Athena tables there are manual external tables over the Glue Parquet output. In the real alert email the time field was blank because real Glue events carry time at the top level ($.time), while the sample used detail.stateChangeTime — job name, FAILED state and run id delivered correctly.</div>
+
+<h2>4. Closing Line for the Presentation</h2>
+<div class="quote">
+"Bronze preserves raw truth, Silver makes it clean and UTC-correct, Gold creates trusted metrics, EventBridge alerts us on failure, and RDS serves the fact tables. That completes our project."
+</div>
+
+<h2>5. Viva Questions and Answers</h2>
+
+<h3>5.1 Questions on the Services (from the presentation content)</h3>
+<div class="qa">
+<p><span class="q">Q: What is S3?</span><br>A: Amazon Simple Storage Service — object storage. Files (objects) live in buckets under prefixes that behave like folders, for example <code>processed/bronze/</code>.</p>
+<p><span class="q">Q: What is IAM?</span><br>A: Identity and Access Management. It controls who can do what. Users are people; roles are permission passes assumed by services.</p>
+<p><span class="q">Q: What is iam:PassRole and why is it needed?</span><br>A: It is the permission to pass a role to a service. Glue must assume the job role, so without PassRole, job creation/running fails even if the role itself is correct.</p>
+<p><span class="q">Q: What is a Glue job?</span><br>A: A serverless ETL job. We give PySpark code plus parameters (input/output S3 paths); Glue runs it on managed Spark workers.</p>
+<p><span class="q">Q: What is a Glue crawler?</span><br>A: A scheduled or on-demand scanner that reads files in S3, infers column names and data types, and registers tables in the Glue Data Catalog.</p>
+<p><span class="q">Q: Why not rely only on the crawler?</span><br>A: It mis-infers types when junk exists — for example event_time_utc becomes string because of the 1970 row — it cannot read XML, and it cannot know schedule times are LOCAL. Manual DDL gives exact, reproducible schemas.</p>
+<p><span class="q">Q: What is Athena?</span><br>A: Serverless interactive SQL over S3. No server to manage; cost is per byte scanned. It reads tables registered in the Glue Data Catalog.</p>
+<p><span class="q">Q: What is CTAS?</span><br>A: CREATE TABLE AS SELECT. It creates the table definition and writes the selected data — for example CSV converted to Parquet — in one statement.</p>
+<p><span class="q">Q: Why Parquet instead of CSV?</span><br>A: Parquet is columnar and compressed. Queries read only needed columns, so they are faster and cheaper than scanning full CSV text rows.</p>
+<p><span class="q">Q: What is EventBridge?</span><br>A: A serverless event bus. Rules match event patterns (source, detail-type, detail fields) and send matched events to targets.</p>
+<p><span class="q">Q: What is an Input Transformer?</span><br>A: It extracts fields from the event using JSONPath input paths (for example <code>$.detail.jobName</code>) and substitutes them into a template string, producing a clean message.</p>
+<p><span class="q">Q: What is SNS?</span><br>A: Simple Notification Service — publish/subscribe messaging. Publishers send to a topic; subscribers (email, SMS, Lambda, HTTP) receive copies. Email subscriptions must be confirmed.</p>
+<p><span class="q">Q: What is RDS?</span><br>A: Amazon Relational Database Service — managed SQL databases such as MySQL. Data is stored in tables with rows and columns and queried with SQL.</p>
+<p><span class="q">Q: What is boto3?</span><br>A: The Python SDK for AWS. It lets Python code upload files, call Glue, check identity with STS, and automate steps that the console does manually.</p>
+</div>
+
+<h3>5.2 Project-Oriented Questions</h3>
+<div class="qa">
+<p><span class="q">Q: What are Bronze, Silver, Gold?</span><br>A: Bronze is raw data copied as-is. Silver is cleaned, conformed data (UTC, standard codes, FX). Gold is modelled business output: pivots, delays, OTP, route economics and propagation.</p>
+<p><span class="q">Q: Why is the OOOI pivot in Gold and not Silver?</span><br>A: Silver's contract is cleaned long-format events. Turning long OOOI rows into wide OUT/OFF/ON/IN columns is a modelling decision, so it belongs in Gold.</p>
+<p><span class="q">Q: How did you convert local time to UTC?</span><br>A: Departure subtracts the origin airport offset and arrival subtracts the destination offset, taken from the airports dimension. Example: AI101 DEL 08:00 local minus 5:30 = 02:30 UTC.</p>
+<p><span class="q">Q: Why reject airport XYZ instead of correcting it?</span><br>A: An offset of +20 hours is physically impossible (valid range −12 to +14). There is no correct value to recover, so any correction would be invented data. We reject and log it.</p>
+<p><span class="q">Q: Why keep AI301 if its sequence is impossible?</span><br>A: Its schedule data is still useful. We keep the flight but flag INVALID_SEQUENCE so analysts can include or exclude it knowingly instead of silently losing the flight.</p>
+<p><span class="q">Q: Why INCOMPLETE_DATA and not CANCELLED?</span><br>A: The source has no cancellation flag. A cancelled flight and a flight whose event feed failed look identical (no OOOI rows), so claiming CANCELLED would be a guess. INCOMPLETE_DATA states only what is provable.</p>
+<p><span class="q">Q: How are delays calculated?</span><br>A: dep_delay = OUT minus scheduled departure UTC; arr_delay = IN minus scheduled arrival UTC. Taxi-out = OFF−OUT, air time = ON−OFF, taxi-in = IN−ON, block time = IN−OUT. Example AI101: delay 40, taxi-out 15, air 95, taxi-in 10, block 120 minutes.</p>
+<p><span class="q">Q: What is OTP?</span><br>A: On-time performance: percentage of completed flights departing (or arriving) within 15 minutes of schedule — the industry threshold. We report both dep_otp_pct and arr_otp_pct by carrier and month.</p>
+<p><span class="q">Q: How is route distance calculated?</span><br>A: Haversine great-circle distance from airport latitude/longitude: 6371 km earth radius, result rounded to 1 decimal. DEL–BOM = 1137 km, which matches the real distance.</p>
+<p><span class="q">Q: What are load factor and RASK?</span><br>A: Load factor = boarded passengers ÷ seats offered × 100. RASK (revenue per available seat-kilometre) = revenue ÷ (distance × seats offered). Together they separate occupancy from profitability — e.g. DEL–BOM load factor 80.6% with RASK 3.5425 is far more profitable than BOM–DXB at 88.9% load but RASK 0.4788.</p>
+<p><span class="q">Q: How does delay propagation work?</span><br>A: For consecutive flights of the same aircraft: scheduled_turn = next departure − previous scheduled arrival; buffer = scheduled_turn − 35 minutes minimum turnaround; propagated_delay = max(0, previous arrival delay − buffer). The remainder is the flight's own delay.</p>
+<p><span class="q">Q: Why convert XML and JSON-array files locally?</span><br>A: Athena JsonSerDe expects one JSON object per line, not a pretty-printed array, and neither Athena nor the standard crawler reliably parses XML for this demo. We upload converted copies (airports.jsonl, aircraft.csv) for querying, while the original .json/.xml files remain untouched in Bronze as source of truth. This is documented, not hidden.</p>
+<p><span class="q">Q: Why are FX rates fixed numbers?</span><br>A: The sample uses documented approximate rates (USD 83.0, AED 22.6, INR 1.0) so results are reproducible without an external FX service. In production, rates would come from a rates table or API.</p>
+<p><span class="q">Q: How do you know the pipeline is correct, not just running?</span><br>A: A 19-test suite checks every planted defect and layer invariant, including timezone conversions, rejection of XYZ and DEL→DEL, duplicate removal, INVALID_SEQUENCE, BOARDED_EXCEEDS_SEATS, FX results (2000 USD → ₹166,000), and route distance. All 19 pass.</p>
+<p><span class="q">Q: What is the data-quality report?</span><br>A: A generated CSV listing every finding by layer with record key, issue, and action taken (REJECTED, DEDUPLICATED, or KEPT-flagged) — 10 findings on the sample data. It is the audit trail for cleaning decisions.</p>
+</div>
+
+<h3>5.3 Tough / Honest Questions</h3>
+<div class="qa">
+<p><span class="q">Q: Why were Glue jobs not run in your own account?</span><br>A: That sandbox account denies glue:CreateJob at account level — both Glue Studio and the boto3 API returned "Account is denied access", even after adding the correct PassRole policy. An account-level deny overrides IAM allows, so no policy inside that account can override it. The same scripts ran successfully in the teammate account where Glue is enabled, with separate p15 resources; her existing citibike resources were not touched.</p>
+<p><span class="q">Q: So is the alert test real or simulated?</span><br>A: Both were done. In the restricted account, a simulated event proved the rule→transformer→SNS→Gmail chain because no real Glue job could fail there. In the teammate account, where Glue works, we deliberately failed the real gold job (wrong output bucket), and the real Glue FAILED event delivered the Gmail alert end-to-end.</p>
+<p><span class="q">Q: Why is the time blank in the alert email?</span><br>A: The template time path pointed to detail.stateChangeTime from the sample event, but real Glue events carry time at the top level ($.time). Job name, FAILED state and run id were filled correctly. Fixing the path to $.time is a one-line transformer change.</p>
+<p><span class="q">Q: The gold crawler created no tables — why?</span><br>A: Its run completed successfully with zero table changes, so Gold Athena tables were registered manually over the same Glue Parquet folders. The data and schemas are the ones the Glue job wrote; only the registration method differs. Bronze and Silver crawlers did create their catalog tables.</p>
+<p><span class="q">Q: Why keep both manual Athena tables and crawler tables?</span><br>A: Manual tables are exact and reproducible for the demo (types, locations, cleansing splits). Crawler tables prove automatic schema discovery also works. Presenting both shows understanding of when each is appropriate.</p>
+<p><span class="q">Q: Why sample data instead of the full generated data?</span><br>A: It is free-tier safe, fast to demo, and already contains every planted defect. The generator also needs common packages from the repository root that were not in the distributed zip.</p>
+<p><span class="q">Q: What security points can you mention?</span><br>A: Buckets stay private (block public access). IAM roles follow least-ish privilege for the demo (Glue role, crawler role, PassRole condition passedToService=glue.amazonaws.com). Credentials are never hard-coded; they come from shared config/environment. The RDS security group rule used for the laptop connection should be tightened or the instance stopped after the demo.</p>
+<p><span class="q">Q: What is the cost picture?</span><br>A: S3 storage for small Parquet files is negligible. Athena charges per byte scanned — Parquet + SNAPPY sharply reduces scanned bytes versus CSV. Glue jobs ran on G.1X workers for 1–2 minutes each. RDS db.t4g.micro is the main fixed cost while running, so it should be stopped after the demo. EventBridge rules and SNS email publishing are effectively free at this scale.</p>
+<p><span class="q">Q: What would you improve in production?</span><br>A: Partition Silver/Gold by date, add a proper FX rates table, use Secrets Manager for RDS credentials with Glue JDBC connections, add data-quality checks as job gates, store the job scripts and SQL in version control with CI runs, and trigger jobs from S3 ObjectCreated events instead of manual runs.</p>
+</div>
+
+<p style="margin-top:18px;"><em>End of guide. Present by showing the finished screens only — S3 processed folders, Glue jobs with green Succeeded runs, Athena results, EventBridge target, Gmail alert, and the RDS DONE lines. Do not click Run or Run query during the presentation.</em></p>
+
+</body>
+</html>

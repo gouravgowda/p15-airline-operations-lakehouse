@@ -1,0 +1,3 @@
+tail_number,prev_flight_id,flight_id,prev_arr_delay_min,scheduled_turn_min,turn_buffer_min,propagated_delay_min,actual_dep_delay_min,own_delay_min
+VT-AAA,AI101-20240301,AI102-20240301,40,60,25,15,40,25
+VT-AAA,AI102-20240301,AI103-20240301,30,90,55,0,10,10

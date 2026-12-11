@@ -1,0 +1,18 @@
+{
+  "_comment": "TRUST POLICY for the Glue job execution role. Attach to role AWSGluePowerUserRole. This is what lets the AWS Glue service itself assume the role.",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "glue.amazonaws.com"
+      },
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceAccount": "<YOUR_12_DIGIT_ACCOUNT_ID>"
+        }
+      }
+    }
+  ]
+}

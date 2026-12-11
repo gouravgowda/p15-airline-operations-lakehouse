@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<records>
+  <record><tail_number>VT-AAA</tail_number><aircraft_type>A320</aircraft_type><seats>180</seats><carrier_code>AI</carrier_code><delivered>2019-06-01</delivered></record>
+  <record><tail_number>VT-BBB</tail_number><aircraft_type>B738</aircraft_type><seats>189</seats><carrier_code>AI</carrier_code><delivered>2020-02-15</delivered></record>
+</records>

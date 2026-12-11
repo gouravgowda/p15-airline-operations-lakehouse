@@ -1,0 +1,4 @@
+iata,airport_name,city,country,latitude,longitude,utc_offset_hours
+DEL,Indira Gandhi Intl,Delhi,IN,28.556,77.1,5.5
+BOM,Chhatrapati Shivaji Intl,Mumbai,IN,19.089,72.868,5.5
+DXB,Dubai Intl,Dubai,AE,25.253,55.365,4.0

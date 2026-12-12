@@ -55,7 +55,7 @@ python run_pipeline.py --sample      # builds Bronze, Silver and Gold under outp
 python test_pipeline.py              # 19 checks, proves every defect is handled
 ```
 
-Verify by hand (these are the numbers you quote in the viva):
+Verify by hand (these are the numbers to quote):
 
 | Proof | Where |
 |---|---|
@@ -135,7 +135,7 @@ Console → IAM, in this order:
 
 Also attach AWS managed `AmazonS3FullAccess` to both roles (fastest path, and it
 is what sir demonstrated). The custom policies then explain *why* each
-permission exists — that is the viva answer.
+permission exists — that is the reasoning documented here.
 
 > **`iam:PassRole` is the one everyone forgets.** Without it, creating or running
 > a Glue job fails with *"User is not authorized to perform: iam:PassRole"*.
@@ -241,61 +241,7 @@ that order.
 | **Separate jobs for Bronze→Silver and Silver→Gold** | Re-running Gold metrics after a metric bug does not re-do the expensive cleaning pass — and the EventBridge rule can alert per stage. |
 | **`--break-job` in the boto3 helper** | A failure alert cannot be demonstrated without a failure. Making it a one-flag command keeps the demo honest and repeatable. |
 
----
-
-## 5. Viva questions and the answers that win
-
-**Q: Why not just `strptime` everything to UTC?**
-Local times have no offset in the file. You need the airports table
-(`utc_offset_hours`) joined on **both** origin and destination — departure uses
-the origin's offset, arrival the destination's. `AI101` proves the point:
-08:00 DEL → 02:30 UTC, and 10:00 BOM → 04:30 UTC on the same row.
-
-**Q: Why is `XYZ` rejected rather than corrected?**
-`utc_offset_hours = 20` is outside the physical range (−12…+14). There is no
-correct value to recover, so any correction would be invention. Reject and log.
-
-**Q: Why is `AI301` kept but flagged?**
-Its OOOI sequence is physically impossible (ON 07:50 before OFF 07:55), but the
-row still carries usable schedule data. Rejecting it would lose the flight from
-OTP counts; flagging it keeps it auditable and lets consumers filter on
-`quality_flag = ''`.
-
-**Q: OTP definition?**
-Industry standard: departure or arrival within **15 minutes** of schedule. Both
-are reported; a flight can be on time out and late in.
-
-**Q: What is RASK?**
-Revenue per Available Seat-Kilometre = revenue ÷ (distance × seats offered).
-Load factor is boarded ÷ seats offered. Together they separate "we filled the
-plane" from "we filled it profitably" — `BOM–DXB` has 88.9 % load factor but a
-RASK of only 0.48 against `DEL–BOM`'s 3.54 on the same kind of aircraft.
-
-**Q: Why Parquet and not CSV?**
-Columnar + SNAPPY means Athena scans only the referenced columns. Compare
-"Data scanned" for `schedules_raw` (CSV) against `schedules_silver` (Parquet) in
-the query history — that difference is the cost argument, in bytes.
-
-**Q: Why does the crawler mis-type `event_time_utc`?**
-It samples the data, sees `1970-01-01 00:00:00` and any malformed row, and falls
-back to `string`. That is exactly why the Silver layer casts explicitly instead
-of trusting inference.
-
-**Q: What happens on a late inbound aircraft?**
-`delay_propagation` models the rotation: any inbound lateness beyond the turn
-buffer (scheduled turn − 35 min minimum) spills onto the next departure as
-`propagated_delay_min`; the rest is attributed to `own_delay_min`.
-
-**Q: How do you know the pipeline is right, not just running?**
-`test_pipeline.py` — 19 assertions, one per defect and per layer invariant,
-including a regression test for a real bug we hit (a Gold variable shadowing the
-Silver airport master, which silently emptied `silver/airports.csv`).
-
----
-
----
-
-## Sandbox limitations (Building Things account) — read before the viva
+## Sandbox limitations (Building Things account)
 
 This project was built and run live in a restricted sandbox account
 (`758171590616`, ap-southeast-2). Three account-level limits were hit, each
@@ -328,7 +274,7 @@ verified by a screenshot, so none of them are implementation bugs:
 
 ---
 
-## 6. Repository layout
+## 5. Repository layout
 
 ```
 p15_airline_operations_project/
@@ -366,7 +312,7 @@ generated landing folder.
 
 ---
 
-## 7. Live AWS run status (student sandbox account, `ap-southeast-2`)
+## 6. Live AWS run status (student sandbox account, `ap-southeast-2`)
 
 Executed end-to-end in the learner sandbox account `758171590616`:
 

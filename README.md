@@ -12,21 +12,22 @@ conformed, then turned into business metrics — on a pipeline that is **provabl
 correct**, not just "it ran".
 
 ```
-LANDING (S3)                  EVENTBRIDGE                    MEDALLION (GLUE)
-─────────────────             ────────────                   ────────────────────────────────
-airports.json    ┐                                           ┌─ BRONZE ─┐   ┌─ SILVER ─┐   ┌─ GOLD ─┐
-airlines.csv     │  S3 Object Created /      raw files       │ ingested │   │ cleaned  │   │ metrics│
-aircraft.xml     ├─ scheduled rule ───────► as-is        ───► │  as-is   │──►│ + UTC    │──►│ + pivot│
-schedules.csv    │                                           │  (S3)    │   │ + FX INR │   │ + delay│
-flight_events.csv│                                           └──────────┘   └──────────┘   └───┬────┘
-manifests.jsonl  ┘                                                 Glue ETL    Glue ETL       │
-                                                                                              │ Parquet
-                                    Glue Job State Change (FAILED)                            ▼
-                                              │                                    ATHENA + GLUE CATALOG
-                                              ▼                                    flight_performance
-                                    EVENTBRIDGE ──► SNS ──► Gmail alert             otp_by_carrier_month
-                                    (Input Transformer: jobName,state,              delay_propagation
-                                     runId,time)                                    route_stats (RASK/LF)
+LANDING ZONE                      TRIGGER                          MEDALLION (Glue Spark jobs)                    SERVE
+────────────                      ───────                          ───────────────────────────                    ─────
+AWS S3 (raw/)                     EventBridge                      ┌──────────┐   ┌──────────┐   ┌──────────┐
+  manifests.jsonl      ──┐        S3 Object Created (raw/) ──┐    │ BRONZE   │──►│ SILVER   │──►│ GOLD     │──┬─► AWS RDS (facts)
+  schedules.*          │        + daily schedule (option)  │    │ raw, as  │   │ clean,   │   │ facts +  │  └─► AWS Athena (SQL on Gold)
+  flight_events.csv    ├──────► Lambda ────────────────────┘    │ landed   │   │ UTC,     │   │ aggs     │
+  airports.json        │        start_workflow_run("airlines") │          │   │ validated│   │          │
+  airlines.xlsx/csv    │                                       └──────────┘   └──────────┘   └──────────┘
+  aircraft.xml         ┘                                            ▲              ▲              ▲
+                                                                      └──── AWS Glue Workflow "airlines" runs jobs ────┘
+
+DIMENSIONS (stay in S3):  airports, airlines, aircraft
+BASE FACTS (Gold → RDS):  fact_flight_performance, fact_delay_propagation
+
+Failure alert:  Glue Job FAILED ──► EventBridge rule ──► Input Transformer ──► Amazon SNS ──► Email (Gmail)
+                (source aws.glue, states FAILED/TIMEOUT/STOPPED)
 ```
 
 ### The six feeds are deliberately dirty

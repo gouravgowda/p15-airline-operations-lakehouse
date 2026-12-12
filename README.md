@@ -242,6 +242,25 @@ that order.
 | **Separate jobs for Bronze→Silver and Silver→Gold** | Re-running Gold metrics after a metric bug does not re-do the expensive cleaning pass — and the EventBridge rule can alert per stage. |
 | **`--break-job` in the boto3 helper** | A failure alert cannot be demonstrated without a failure. Making it a one-flag command keeps the demo honest and repeatable. |
 
+### Joins used at each stage
+
+Only two join types are used: **INNER JOIN** keeps only rows that match on both sides (it filters junk out), while **LEFT JOIN** keeps every row from the left table and fills NULL where the right side has no match (so no scheduled flight is ever lost silently).
+
+| Stage | Join | Tables | Why |
+|---|---|---|---|
+| Silver — schedules | `JOIN airports_raw` (INNER) on origin, and again on dest | schedules × airports (twice) | Gets each airport's UTC offset. Inner join automatically drops flights touching the invalid XYZ airport |
+| Silver — schedules | `LEFT JOIN aircraft_raw` on tail_number | schedules × aircraft | Keeps the flight, but flags `UNKNOWN_TAIL` when tail (VT-ZZZ) is not in the fleet |
+| Silver — flight events | `JOIN schedules_silver` (INNER) on flight_id | events × schedules | Drops unknown flights like XX999 — only known, valid flights continue |
+| Silver — manifests | `JOIN schedules_silver` (INNER) on flight_id; plus `LEFT JOIN aircraft` on tail_number | manifests × schedules × aircraft | Drops manifests of unknown flights (e.g. MF000000004 / XX999); the left join fetches seats to check boarded-vs-seats |
+| Gold — flight_performance | `LEFT JOIN flight_events_wide` on flight_id | schedules × OOOI pivot | **Most important join.** Keeps every scheduled flight even with no events → those become INCOMPLETE_DATA instead of disappearing |
+| Gold — flight_performance | `LEFT JOIN aircraft_raw` on tail_number | flight × fleet | Adds aircraft type/seats; unknown tail (AI401) stays with NULLs + flag |
+| Gold — flight_performance | `LEFT JOIN manifests_silver` on flight_id | flight × manifests | Adds boarded count and revenue; flights without manifests stay with NULLs |
+| Gold — OTP | `LEFT JOIN airlines` on carrier | performance × airlines | Only to fetch airline_name for display |
+| Gold — airport performance | `JOIN airports_raw` (INNER) on origin | performance × airports | Adds city name; safe as inner because Silver already validated airports |
+| Gold — route stats | `JOIN airports_raw p1` on origin + `JOIN airports_raw p2` on dest | performance × airports × airports | Gets latitude/longitude of both ends for haversine distance |
+
+One thing that is **not** a join: delay propagation looks like a self-join but is not — it uses the `LAG` window function partitioned by tail_number, ordered by scheduled departure, to look at the same aircraft's previous flight.
+
 ## Sandbox limitations (Building Things account)
 
 This project was built and run live in a restricted sandbox account
